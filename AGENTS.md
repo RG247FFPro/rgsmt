@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- The animated 3D background is plain three.js in `src/components/site/VoxelBackground.tsx`, loaded with `React.lazy` inside `<ClientOnly>` in `__root.tsx`. Why: three.js must never run during server rendering. Before changing it, read the `3d-game` skill.
+- Plans and prices live only in `src/lib/plans.ts`; pages and the order form read from it. Why: one place to change a price.
+- Order and support forms save through `submitRequest` in `src/lib/requests.functions.ts` (table `customer_requests`, server-side insert, then owner notification). Why: visitors must never read or write the table directly.
