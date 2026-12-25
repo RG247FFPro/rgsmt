@@ -15,20 +15,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { findPlan, formatPrice, SERVICES, type ServiceId } from "@/lib/plans";
+import { defaultPlanId, findPlan, formatPrice, SERVICES, type ServiceId } from "@/lib/plans";
 import { requestSchema } from "@/lib/request-schema";
 import { submitRequest } from "@/lib/requests.functions";
 
 type Props =
   | { kind: "support" }
-  | { kind: "order"; initialService: ServiceId; initialPlan: string | undefined };
+  | { kind: "order"; initialService: ServiceId; initialPlan: string };
 
 type Errors = Partial<Record<"name" | "email" | "discord" | "plan" | "message", string>>;
 
 export function RequestForm(props: Props) {
   const isOrder = props.kind === "order";
   const [service, setService] = useState<ServiceId>(isOrder ? props.initialService : "minecraft");
-  const [plan, setPlan] = useState<string>(isOrder ? (props.initialPlan ?? "") : "");
+  const [plan, setPlan] = useState<string>(isOrder ? props.initialPlan : "");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [discord, setDiscord] = useState("");
@@ -71,6 +71,9 @@ export function RequestForm(props: Props) {
         }
       }
       setErrors(next);
+      const first = (["plan", "name", "email", "message"] as const).find((key) => next[key]);
+      toast.error(first ? (next[first] ?? "Please check the form") : "Please check the form");
+      if (first) document.getElementById(first)?.focus();
       return;
     }
     setErrors({});
@@ -108,8 +111,9 @@ export function RequestForm(props: Props) {
             <Select
               value={service}
               onValueChange={(value) => {
-                setService(value === "vps" ? "vps" : "minecraft");
-                setPlan("");
+                const next: ServiceId = value === "vps" ? "vps" : "minecraft";
+                setService(next);
+                setPlan(defaultPlanId(next));
               }}
             >
               <SelectTrigger id="service" className="w-full">

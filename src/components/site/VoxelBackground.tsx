@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
 // Deterministic random so the world looks the same on every visit.
@@ -13,13 +13,13 @@ function seeded(seed: number) {
   };
 }
 
-const SKY = 0x101a4a;
+const SKY = 0x1c1040;
 const PALETTE = {
-  grass: [0x5fbf3f, 0x55b038, 0x6bcb48],
+  grass: [0xc8323a, 0xb52b33, 0xd94550],
   dirt: [0x7a5235, 0x6e482d],
   stone: [0x7d8088, 0x6c6f78, 0x8a8d95],
-  wood: [0x5e4024],
-  leaves: [0x2f8f3a, 0x3aa046, 0x287f33],
+  wood: [0x5a2440],
+  leaves: [0xa8242c, 0xc43a3a, 0x8c1f28],
   ores: [0x5ee6e0, 0xf5c542, 0x3ddc84, 0xe0453a, 0xb48cf2],
 } as const;
 
@@ -107,8 +107,23 @@ const ISLANDS = [
   { radius: 2, pos: [-2, 3, -24], speed: 0.9 },
 ] as const;
 
+// Used only when WebGL is unavailable (for example hardware acceleration switched off)
+const FALLBACK_BLOCKS = (() => {
+  const rand = seeded(77);
+  const colors = ["#c8323a", "#7a5235", "#7d8088", "#5ee6e0", "#f5c542", "#a8242c", "#b48cf2"];
+  return Array.from({ length: 22 }, (_, index) => ({
+    left: rand() * 96,
+    top: rand() * 92,
+    size: 28 + Math.floor(rand() * 60),
+    color: colors[index % colors.length] ?? "#c8323a",
+    delay: rand() * 7,
+    duration: 6 + rand() * 6,
+  }));
+})();
+
 export default function VoxelBackground() {
   const hostRef = useRef<HTMLDivElement>(null);
+  const [noWebgl, setNoWebgl] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -118,7 +133,8 @@ export default function VoxelBackground() {
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
     } catch {
-      return; // no WebGL: the plain night-sky background stays
+      setNoWebgl(true); // no WebGL: drifting CSS blocks instead
+      return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -251,7 +267,6 @@ export default function VoxelBackground() {
       renderer.render(scene, camera);
     };
 
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     const loop = (time: number) => {
       draw(time);
@@ -259,7 +274,7 @@ export default function VoxelBackground() {
     };
     const start = () => {
       cancelAnimationFrame(frame);
-      if (reducedMotion.matches || document.hidden) {
+      if (document.hidden) {
         draw(0); // one still frame
       } else {
         frame = requestAnimationFrame(loop);
@@ -268,12 +283,10 @@ export default function VoxelBackground() {
     start();
     host.dataset["sceneReady"] = "true";
     document.addEventListener("visibilitychange", start);
-    reducedMotion.addEventListener("change", start);
 
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", start);
-      reducedMotion.removeEventListener("change", start);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onPointer);
       for (const item of disposables) item.dispose();
@@ -282,5 +295,27 @@ export default function VoxelBackground() {
     };
   }, []);
 
-  return <div ref={hostRef} className="absolute inset-0 [&>canvas]:block [&>canvas]:size-full" />;
+  return (
+    <div ref={hostRef} className="absolute inset-0 [&>canvas]:block [&>canvas]:size-full">
+      {noWebgl && (
+        <div data-testid="voxel-fallback" className="absolute inset-0 overflow-hidden">
+          {FALLBACK_BLOCKS.map((block, index) => (
+            <span
+              key={index}
+              className="voxel-float absolute rounded-xs border-2 border-black/30"
+              style={{
+                left: `${block.left}%`,
+                top: `${block.top}%`,
+                width: block.size,
+                height: block.size,
+                backgroundColor: block.color,
+                animationDelay: `${-block.delay}s`,
+                animationDuration: `${block.duration}s`,
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

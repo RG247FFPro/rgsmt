@@ -16,6 +16,12 @@ export type Service = {
   plans: Plan[];
 };
 
+/** The plan the order form starts on, so an order can always be sent */
+export function defaultPlanId(service: ServiceId): string {
+  const plans = SERVICES[service].plans;
+  return (plans.find((plan) => plan.popular) ?? plans[0])?.id ?? "";
+}
+
 export const SERVICES: Record<ServiceId, Service> = {
   minecraft: {
     id: "minecraft",

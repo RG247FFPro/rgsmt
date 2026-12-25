@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { PageIntro } from "@/components/site/PageIntro";
 import { RequestForm } from "@/components/site/RequestForm";
-import { findPlan, isServiceId } from "@/lib/plans";
+import { defaultPlanId, findPlan, isServiceId } from "@/lib/plans";
 
 const TITLE = "Order a Server — RGsmT Hosting";
 const DESCRIPTION =
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/order")({
 function OrderPage() {
   const search = Route.useSearch();
   const service = isServiceId(search.service) ? search.service : "minecraft";
-  const plan = findPlan(service, search.plan)?.id;
+  const plan = findPlan(service, search.plan)?.id ?? defaultPlanId(service);
 
   return (
     <>
@@ -39,7 +39,7 @@ function OrderPage() {
       </PageIntro>
       <section className="mx-auto max-w-2xl px-4" aria-label="Order form">
         <RequestForm
-          key={`${service}-${plan ?? ""}`}
+          key={`${service}-${plan}`}
           kind="order"
           initialService={service}
           initialPlan={plan}
